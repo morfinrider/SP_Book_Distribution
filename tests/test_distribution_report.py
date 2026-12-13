@@ -235,6 +235,23 @@ class DistributionReportTests(unittest.TestCase):
         self.assertIn("Small Books · Srimad Bhagavatam", text)
         self.assertNotIn("Small Books · Medium Books", text)
 
+    def test_jpeg_punctuation_is_available_in_pillow_fallback_font(self):
+        report = distribution_report("2026-05-04")
+        font = ImageFont.load_default(size=25)
+        with (
+            patch("book_sales.report_image._font", return_value=font),
+            patch("book_sales.report_image._draw_text", wraps=report_image._draw_text) as draw_text,
+        ):
+            render_distribution_report_jpeg(report)
+        missing = font.getmask("\uffff")
+        for call in draw_text.call_args_list:
+            for char in str(call.args[2]):
+                glyph = font.getmask(char)
+                self.assertFalse(
+                    glyph.size == missing.size and bytes(glyph) == bytes(missing),
+                    f"Missing glyph for {char!r}",
+                )
+
     def test_currency_rows_render_rupee_symbol_without_system_glyph(self):
         report = distribution_report("2026-05-03")
         with (

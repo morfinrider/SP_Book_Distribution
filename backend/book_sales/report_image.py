@@ -131,7 +131,7 @@ def render_distribution_report_jpeg(report):
     rounded((35, 282, 750, 406), maroon, radius=18)
     text(392, 301, "“Books are the basis, purity is the force, preaching is the essence,", 19, "#FFFFFF", False, "ma", 670)
     text(392, 333, "utility is the principle.”", 19, "#FFFFFF", False, "ma", 670)
-    text(700, 369, "— Srila Prabhupada", 18, "#FFE7AD", True, "ra", 640)
+    text(700, 369, "- Srila Prabhupada", 18, "#FFE7AD", True, "ra", 640)
 
     section(430, "TODAY’S DISTRIBUTION")
     rounded((35, 466, 386, 640), "#17639E", radius=16)
@@ -177,7 +177,7 @@ def render_distribution_report_jpeg(report):
         draw.ellipse(box(50, top + 20, 61, top + 31), fill=color)
         text(69, top + 12, category, 19, ink, True, max_width=200)
         for x, value in zip(columns, (row["copies"], row["points"], total["copies"], total["points"])):
-            text(x, top + 12, _format_number(value) if value else "–", 20, ink, True, "ma", 100)
+            text(x, top + 12, _format_number(value) if value else "-", 20, ink, True, "ma", 100)
     total_top = table_top + 64 + len(rows) * row_height
     draw.rectangle(box(35, total_top, 750, total_top + row_height), fill=maroon)
     text(50, total_top + 12, "Total", 20, "#FFFFFF", True)
