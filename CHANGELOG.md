@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Include daily and overall analytics, category shares, marathon progress, and contribution totals in the downloadable daily report JPEG.
+- Fix Google Sheets sync and connection checks when added or reordered columns shift required headers.
 
 ## [1.13.0] - 2026-12-11
 
