@@ -445,21 +445,21 @@ class IntegrationTests(unittest.TestCase):
         connection.row_factory = sqlite3.Row
         connection.executescript(SCHEMA)
         lists = [
-            ["Book Category", "Sub Category", "Book", "Language", "Price", "Points",
-             "Available Stock", "Available Stock Amt"],
-            ["Big Book", "", "Title A", "English", 50, 2, 6, 300],
+            ["Available Stock", "Language", "Book", "Sub Category", "Book Category",
+             "Price", "Available Stock Amt", "Points"],
+            [6, "English", "Title A", "", "Big Book", 50, 300, 2],
         ]
         responses = [
-            ["submission_id", "submitted_at", "name", "location", "date",
+            ["extra_field", "submission_id", "submitted_at", "name", "location", "date",
              "book_category", "book_sub_category", "book_name", "language",
-             "quantity", "price", "amount", "points", "points_total"],
-            ["sub-1", "2026-11-18T10:00:00Z", "Devotee", "Sarjapur", "2026-11-18",
+             "quantity", "price", "amount", "points", "Points Total"],
+            ["extra", "sub-1", "2026-11-18T10:00:00Z", "Devotee", "Sarjapur", "2026-11-18",
              "Big Book", "", "Title A", "English", 2, 45, 90, 2, 4],
         ]
         submissions = [
-            ["submission_id", "submitted_at", "name", "location", "date", "total_copies",
+            ["submission_id", "submitted_at", "leader_name", "name", "location", "date", "total_copies",
              "total_points", "lakshmi_due", "lakshmi_transferred", "shastra_daan"],
-            ["sub-1", "2026-11-18T10:00:00Z", "Devotee", "Sarjapur", "2026-11-18",
+            ["sub-1", "2026-11-18T10:00:00Z", "Leader", "Devotee", "Sarjapur", "2026-11-18",
              2, 4, 90, 80, 10],
         ]
 
@@ -484,6 +484,22 @@ class IntegrationTests(unittest.TestCase):
             "spreadsheet_id": "test-sheet", "lists_tab": "Lists",
             "responses_tab": "responses", "submissions_tab": "submissions",
         }
+        sheet_values = iter((responses, submissions, lists) * 2)
+
+        def fetch_url(request, timeout):
+            values = next(sheet_values)
+            if values is responses:
+                if "%27responses%27!A:N" in request.full_url:
+                    values = [row[:14] for row in values]
+                else:
+                    self.assertIn("%27responses%27?", request.full_url)
+            elif values is submissions:
+                if "%27submissions%27!A:J" in request.full_url:
+                    values = [row[:10] for row in values]
+                else:
+                    self.assertIn("%27submissions%27?", request.full_url)
+            return FakeResponse(values)
+
         try:
             with (
                 patch.object(integrations, "connect", return_value=connection),
@@ -493,10 +509,7 @@ class IntegrationTests(unittest.TestCase):
                 patch.object(analytics, "query_df", side_effect=read_query),
                 patch.object(
                     integrations.urllib.request, "urlopen",
-                    side_effect=[
-                        FakeResponse(values)
-                        for values in (responses, submissions, lists) * 2
-                    ],
+                    side_effect=fetch_url,
                 ),
             ):
                 first = integrations.sync_distribution_responses("test-key", spreadsheet_config=config)
@@ -602,12 +615,56 @@ class IntegrationTests(unittest.TestCase):
         )
         self.assertEqual(
             fetch.call_args_list[1].args[0],
-            "'Website responses'!A1:N1",
+            "'Website responses'!1:1",
         )
         self.assertEqual(
             fetch.call_args_list[2].args[0],
-            "'Summary'!A1:J1",
+            "'Summary'!1:1",
         )
+
+    def test_connection_test_validates_shifted_columns(self):
+        config = {
+            "spreadsheet_id": "configured-sheet", "lists_tab": "Books",
+            "responses_tab": "Responses", "submissions_tab": "Summary",
+        }
+        headers = [
+            "submission_id", "submitted_at", "leader_name", "name", "location",
+            "date", "total_copies", "total_points", "lakshmi_due",
+            "lakshmi_transferred", "shastra_daan",
+        ]
+        response_headers = [
+            "extra", "submission_id", "submitted_at", "name", "location", "date",
+            "book_category", "book_sub_category", "book_name", "language",
+            "quantity", "price", "amount", "points", "points_total",
+        ]
+
+        def fetch_values(sheet_range, *_args):
+            if sheet_range.startswith("'Summary'"):
+                return [headers[:10] if sheet_range.endswith("A1:J1") else headers]
+            if sheet_range.startswith("'Books'"):
+                return [list(integrations._LISTS_REQUIRED_HEADERS)]
+            return [
+                response_headers[:14] if sheet_range.endswith("A1:N1")
+                else response_headers
+            ]
+
+        with patch.object(integrations, "_fetch_sheet_values", side_effect=fetch_values):
+            result = integrations.test_google_sheets_connection(
+                api_key="test-key", spreadsheet_config=config
+            )
+            self.assertEqual(result["tabs"], ["Books", "Responses", "Summary"])
+
+            headers.append("Shastra Daan")
+            with self.assertRaisesRegex(ValueError, "duplicate required columns"):
+                integrations.test_google_sheets_connection(
+                    api_key="test-key", spreadsheet_config=config
+                )
+            headers.pop()
+            response_headers.append("Points Total")
+            with self.assertRaisesRegex(ValueError, "duplicate required columns"):
+                integrations.test_google_sheets_connection(
+                    api_key="test-key", spreadsheet_config=config
+                )
 
     def test_connection_test_reports_tabs_reached_before_failure(self):
         spreadsheet_config = {

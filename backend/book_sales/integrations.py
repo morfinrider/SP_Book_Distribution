@@ -23,8 +23,6 @@ from .importer import parse_date
 from .repository import now_iso, query_df
 from .settings import get_settings
 
-RESPONSES_RANGE = "A:N"
-SUBMISSIONS_RANGE = "A:J"
 WEBSITE_SOURCE = "IBC Sarjapur web form"
 _GOOGLE_SHEETS_API = "https://sheets.googleapis.com/v4/spreadsheets"
 _LISTS_HEADERS = (
@@ -475,7 +473,7 @@ def fetch_response_sheet(
     spreadsheet_config=None,
 ):
     return _fetch_sheet_records(
-        _sheet_range("responses_tab", RESPONSES_RANGE, spreadsheet_config),
+        _sheet_range("responses_tab", "", spreadsheet_config),
         {
             "submissionid",
             "submittedat",
@@ -505,7 +503,7 @@ def fetch_submission_sheet(
     spreadsheet_config=None,
 ):
     return _fetch_sheet_records(
-        _sheet_range("submissions_tab", SUBMISSIONS_RANGE, spreadsheet_config),
+        _sheet_range("submissions_tab", "", spreadsheet_config),
         {
             "submissionid",
             "submittedat",
@@ -546,7 +544,7 @@ def test_google_sheets_connection(
         (
             "responses_tab",
             "responses",
-            "A1:N1",
+            "1:1",
             {
                 "submissionid",
                 "submittedat",
@@ -567,7 +565,7 @@ def test_google_sheets_connection(
         (
             "submissions_tab",
             "submissions",
-            "A1:J1",
+            "1:1",
             {
                 "submissionid",
                 "submittedat",
