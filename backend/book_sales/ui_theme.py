@@ -375,6 +375,10 @@ STATIC_CSS = """
 
 /* ---------- Daily report ---------- */
 @media (min-width: 769px){
+  /* Streamlit's image wrapper otherwise stays narrow and left-aligned. */
+  .st-key-card_report [data-testid="stFullScreenFrame"] > div:has(> [data-testid="stImage"]){
+    width:100% !important;
+  }
   .st-key-card_report [data-testid="stImage"]{
     width:100%;max-width:320px;margin-left:auto;margin-right:auto;
   }
