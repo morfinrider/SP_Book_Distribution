@@ -1,4 +1,6 @@
 import math
+import re
+import unicodedata
 
 from .repository import query_df
 from .settings import get_settings
@@ -8,19 +10,26 @@ DISTRIBUTION_REPORT_CATEGORIES = (
     "Medium Books",
     "Big Books",
     "Maha Big Books",
-    "Bhagavatam",
+    "Srimad Bhagavatam",
     "Caitanya Caritamrita",
 )
 
 
-def _distribution_category(book_category, book_sub_category):
+def _distribution_category(book_category, book_sub_category, book_name):
     category = " ".join(str(book_category or "").casefold().split())
     subcategory = " ".join(str(book_sub_category or "").casefold().split())
     combined = f"{category} {subcategory}"
-    if "caitanya caritamrita" in combined:
+    if category in {"book set", "book sets"}:
+        combined += f" {str(book_name or '').casefold()}"
+    decomposed = unicodedata.normalize("NFKD", combined)
+    normalized = "".join(
+        character for character in decomposed if not unicodedata.combining(character)
+    )
+    normalized = " ".join(re.findall(r"[^\W_]+", normalized))
+    if re.search(r"\b(?:caitanya|chaitanya) caritamr(?:i)?ta\b", normalized):
         return "Caitanya Caritamrita"
-    if "bhagavatam" in combined:
-        return "Bhagavatam"
+    if "bhagavatam" in normalized:
+        return "Srimad Bhagavatam"
     for label, singular in (
         ("Small Books", "small book"),
         ("Medium Books", "medium book"),
@@ -50,12 +59,12 @@ def _distribution_category_totals(
         params = (sale_date, start_date, start_date, end_date, end_date)
     rows = query_df(
         f"""
-        SELECT book_category, book_sub_category,
+        SELECT book_category, book_sub_category, book_name,
                COALESCE(SUM(quantity),0) AS copies,
                COALESCE(SUM(COALESCE(reported_points_total, points * quantity)),0) AS points
         FROM sales
         WHERE {date_filter}
-        GROUP BY book_category, book_sub_category
+        GROUP BY book_category, book_sub_category, book_name
         """,
         params,
     )
@@ -64,6 +73,7 @@ def _distribution_category_totals(
         category = _distribution_category(
             row["book_category"],
             row["book_sub_category"],
+            row["book_name"],
         )
         totals.setdefault(category, {"copies": 0, "points": 0.0})
         totals[category]["copies"] += int(row["copies"])

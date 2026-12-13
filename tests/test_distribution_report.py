@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from book_sales.analytics import distribution_report
 from book_sales import report_image
 from book_sales.report_image import render_distribution_report_jpeg
+from book_sales.ui_components import report_table_html
 
 
 class DistributionReportTests(unittest.TestCase):
@@ -107,14 +108,14 @@ class DistributionReportTests(unittest.TestCase):
                 "Medium Books",
                 "Big Books",
                 "Maha Big Books",
-                "Bhagavatam",
+                "Srimad Bhagavatam",
                 "Caitanya Caritamrita",
                 "Other",
             ],
         )
         daily = {row["category"]: row for row in report["daily"]}
         self.assertEqual(daily["Small Books"]["copies"], 2)
-        self.assertEqual(daily["Bhagavatam"]["points"], 3)
+        self.assertEqual(daily["Srimad Bhagavatam"]["points"], 3)
         self.assertEqual(daily["Caitanya Caritamrita"]["points"], 4)
         self.assertEqual(report["daily_total_copies"], 5)
         self.assertEqual(report["daily_total_points"], 9)
@@ -127,6 +128,43 @@ class DistributionReportTests(unittest.TestCase):
         self.assertEqual(report["target_progress_pct"], 90)
         self.assertEqual(report["shastra_daan_collected"], 7)
         self.assertEqual(report["total_lakshmi_collected"], 4)
+
+    def test_book_sets_are_classified_by_title_without_reclassifying_single_volumes(self):
+        self.settings_patch.stop()
+        self.settings_patch = patch(
+            "book_sales.analytics.get_settings",
+            return_value={
+                "overall_target": "0",
+                "overall_target_start_date": "2026-12-01",
+                "overall_target_end_date": "2026-12-31",
+            },
+        )
+        self.settings_patch.start()
+        self.connection.executemany(
+            "INSERT INTO sales VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                ("2026-12-03", "Srimad Bhagavatam (Set)", "Book Sets", "", 1, 72, 72, 0),
+                ("2026-12-12", "Srimad Bhagavatam (Set)", "Book Sets", "", 1, 72, 72, 0),
+                ("2026-12-03", "Sri Caitanya-caritamrta (Set)", "Book Sets", "", 2, 11, 22, 0),
+                ("2026-12-03", "Śrī Caitanya-caritāmṛta (Set)", "Book Set", "", 1, 11, 11, 0),
+                ("2026-12-12", "Sri Caitanya-caritamrta (Set)", "Book Sets", "", 1, 11, 11, 0),
+                ("2026-12-12", "Srimad Bhagavatam - Canto 1", "Maha Big Book", "Others", 1, 2, 2, 0),
+                ("2026-12-12", "Unrelated (Set)", "Book Sets", "", 1, 3, 3, 0),
+            ],
+        )
+
+        report = distribution_report("2026-12-12")
+        daily = {row["category"]: row for row in report["daily"]}
+        overall = {row["category"]: row for row in report["overall"]}
+        self.assertEqual((daily["Srimad Bhagavatam"]["copies"], daily["Srimad Bhagavatam"]["points"]), (1, 72))
+        self.assertEqual((overall["Srimad Bhagavatam"]["copies"], overall["Srimad Bhagavatam"]["points"]), (2, 144))
+        self.assertEqual((daily["Caitanya Caritamrita"]["copies"], daily["Caitanya Caritamrita"]["points"]), (1, 11))
+        self.assertEqual((overall["Caitanya Caritamrita"]["copies"], overall["Caitanya Caritamrita"]["points"]), (4, 44))
+        self.assertEqual(daily["Maha Big Books"]["copies"], 1)
+        self.assertEqual(daily["Other"]["copies"], 1)
+        self.assertEqual(report["overall_total_copies"], 8)
+        self.assertEqual(report["overall_total_points"], 193)
+        self.assertIn("Srimad Bhagavatam", report_table_html(report))
 
     def test_selected_date_outside_configured_period_has_no_daily_totals(self):
         report = distribution_report("2026-05-04")
@@ -159,7 +197,7 @@ class DistributionReportTests(unittest.TestCase):
         for expected in (
             "Report period: 2026-05-02 through 2026-05-03",
             "BOOKS TODAY", "POINTS TODAY", "OVERALL BOOKS", "OVERALL POINTS",
-            "Category-wise distribution", "Other", "40%", "20%",
+            "Category-wise distribution", "Srimad Bhagavatam", "Other", "40%", "20%",
             "Marathon progress", "90.0%", "9.00", "10.00",
             "Shastra Daan collected", "7.00", "Total Lakshmi collected", "4.00",
         ):
