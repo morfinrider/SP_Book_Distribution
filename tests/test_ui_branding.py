@@ -9,6 +9,12 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 
 class UIBrandingTests(unittest.TestCase):
+    def test_overview_omits_daily_figures_caption(self):
+        source = (ROOT / "Haribol_Book_Distribution.py").read_text(encoding="utf-8")
+
+        self.assertNotIn("Daily figures for", source)
+        self.assertNotIn("legacy imports use catalogue prices.", source)
+
     def test_preserved_branding_remains_in_source(self):
         source = (ROOT / "Haribol_Book_Distribution.py").read_text(encoding="utf-8")
 

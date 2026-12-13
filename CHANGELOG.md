@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Hide the daily figures explanatory caption from the Overview dashboard.
 - Correct desktop report preview alignment within the full report card.
 - Center and reduce the desktop daily report preview without changing mobile or the downloaded JPEG.
 - Fix missing-glyph boxes in daily reports when the host uses Pillow's fallback font.

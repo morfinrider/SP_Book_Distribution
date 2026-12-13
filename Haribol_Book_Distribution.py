@@ -815,11 +815,6 @@ def _render_app():
             ),
             unsafe_allow_html=True,
         )
-        st.caption(
-            f"Daily figures for {selected_date.isoformat()}. Collection and Shastra Daan "
-            "use the amounts reported on each book entry; legacy imports use catalogue prices."
-        )
-
         lists_snapshot = get_lists_snapshot()
         variants = list_book_variants(include_response_totals=True)
         readiness_rows = []
