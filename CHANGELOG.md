@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Include daily and overall analytics, category shares, marathon progress, and contribution totals in the downloadable daily report JPEG.
+- Display and download the same daily seva report in an orange, burgundy, and gold book-marathon layout; retain report data and category shares in a text view.
 - Fix Google Sheets sync and connection checks when added or reordered columns shift required headers.
 - Keep long leaderboard names inside their cards on mobile screens.
 - Allow the existing Lists stock-update instruction without importing it as a book; retain it in the snapshot and report a warning.

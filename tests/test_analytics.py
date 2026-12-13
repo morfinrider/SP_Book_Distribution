@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import pandas as pd
 import pyarrow.ipc
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
@@ -435,6 +436,7 @@ class DashboardChartTests(unittest.TestCase):
                 return_value=_empty_report(),
             ),
             patch("book_sales.report_image.render_distribution_report_jpeg", return_value=image),
+            patch("streamlit.image", wraps=st.image) as show_image,
         ):
             app = AppTest.from_file(
                 str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
@@ -444,6 +446,18 @@ class DashboardChartTests(unittest.TestCase):
             self.assertNotIn(
                 "Preview shareable report image",
                 [expander.label for expander in app.expander],
+            )
+            self.assertIn(
+                "View report data as text",
+                [expander.label for expander in app.expander],
+            )
+            self.assertTrue(
+                any(
+                    call.args[0] == image
+                    and call.kwargs.get("caption")
+                    == "Daily seva report; the same data is available as text below."
+                    for call in show_image.call_args_list
+                )
             )
             self.assertEqual(
                 [button.label for button in app.get("download_button")],

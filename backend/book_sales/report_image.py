@@ -2,27 +2,15 @@ from datetime import date
 from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .ui_theme import CATEGORY_COLORS
 
 
 _WIDTH = 1080
-_MARGIN = 40
-_BANNER_HEIGHT = 170
-_ROW_HEIGHT = 58
-_FOOTER_HEIGHT = 88
 _INK = "#24332C"
-_MUTED = "#65776D"
-_LINE = "#E3E9E4"
-_WHITE = "#FFFFFF"
-_FOREST = "#164B38"
-_GOLD = "#D6AD58"
-_GOLD_LIGHT = "#F6E7BE"
-_PAGE = "#F7F8F5"
-_TRACK = "#E9EEEA"
-_GREEN = "#2C805A"
 _RUPEE_SYMBOL = Path(__file__).resolve().parents[2] / "assets" / "Indian_Rupee_symbol.png"
+_PORTRAIT = Path(__file__).resolve().parents[2] / "assets" / "Srila_Prabhupada.jpeg"
 
 
 def _font(size, bold=False):
@@ -80,118 +68,155 @@ def _draw_currency_cell(image, draw, bounds, amount, fill, font, symbol):
 
 
 def render_distribution_report_jpeg(report):
-    rows = report["daily"]
-    table_top = 420
-    table_bottom = table_top + 122 + (len(rows) + 1) * _ROW_HEIGHT
-    progress_top = table_bottom + 28
-    currency_top = progress_top + 284
-    height = currency_top + 170 + _FOOTER_HEIGHT
-    image = Image.new("RGB", (_WIDTH, height), _PAGE)
-    draw = ImageDraw.Draw(image)
-    with Image.open(_RUPEE_SYMBOL) as source:
-        rupee_symbol = source.convert("RGBA")
+    scale = _WIDTH / 785
 
+    def s(value):
+        return round(value * scale)
+
+    def box(left, top, right, bottom):
+        return tuple(s(v) for v in (left, top, right, bottom))
+
+    rows = report["daily"]
+    table_top = 695
+    row_height = 49
+    table_bottom = table_top + 64 + (len(rows) + 1) * row_height
+    progress_top = table_bottom + 38
+    donation_top = progress_top + 262
+    footer_top = donation_top + 294
+    height = footer_top + 83
+    image = Image.new("RGB", (_WIDTH, s(height)), "#FFF6E7")
+    draw = ImageDraw.Draw(image)
+
+    def text(x, y, value, size, color, bold=False, anchor=None, max_width=None):
+        font = _fit_font(draw, value, s(max_width), s(size), bold) if max_width else _font(s(size), bold)
+        _draw_text(draw, (s(x), s(y)), value, font, color, anchor)
+
+    def rounded(bounds, fill, radius=14, outline=None, width=1):
+        draw.rounded_rectangle(box(*bounds), radius=s(radius), fill=fill, outline=outline, width=s(width))
+
+    def section(y, title):
+        font = _font(s(23), True)
+        _draw_text(draw, (s(35), s(y)), title, font, maroon)
+        title_width = draw.textbbox((0, 0), title, font=font)[2]
+        draw.line((s(45) + title_width, s(y + 17), s(750), s(y + 17)), fill="#EFD19A", width=s(1))
+
+    maroon = "#70102B"
+    orange = "#BC4904"
+    purple = "#5E2E67"
+    ink = "#2D2021"
+    for x in range(_WIDTH):
+        ratio = x / max(_WIDTH - 1, 1)
+        color = (round(247 + 8 * ratio), round(112 + 55 * ratio), 0)
+        draw.line((x, 0, x, s(250)), fill=color)
+    rounded((32, 48, 147, 168), "#FFFFFF", radius=18)
+    text(89, 84, "ISKCON", 20, maroon, True, "ma")
+    text(89, 113, "SARJAPUR", 11, maroon, True, "ma")
+    with Image.open(_PORTRAIT) as source:
+        portrait = ImageOps.fit(source.convert("RGB"), (s(105), s(105)), centering=(0.5, 0.3))
+    mask = Image.new("L", portrait.size, 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, portrait.width - 1, portrait.height - 1), fill=255)
+    image.paste(portrait, (s(645), s(50)), mask)
+    draw.ellipse(box(645, 50, 750, 155), outline="#FFD65A", width=s(3))
+    text(395, 50, "ISKCON SARJAPUR BHAKTI CENTRE", 20, maroon, True, "ma", 485)
+    text(395, 86, "Book Marathon", 50, "#FFFFFF", True, "ma", 485)
+    text(395, 144, "Daily Book Distribution Report", 23, maroon, True, "ma", 485)
     try:
         report_day = date.fromisoformat(str(report["date"]))
-        banner_date = f"{report_day:%A, %d %B %Y}"
+        banner_date = f"{report_day:%A} · {report_day.day} {report_day:%B %Y}"
     except ValueError:
         banner_date = str(report["date"])
-    period = (
-        f"Report period: {report['period_start_date'] or 'all time'}"
-        f" through {report['period_end_date'] or report['date']}"
-    )
+    rounded((222, 194, 562, 236), maroon, radius=22)
+    text(392, 203, banner_date, 20, "#FFE6A5", True, "ma", 320)
 
-    draw.rectangle((0, 0, _WIDTH, _BANNER_HEIGHT), fill=_FOREST)
-    draw.rectangle((0, _BANNER_HEIGHT - 6, _WIDTH, _BANNER_HEIGHT), fill=_GOLD)
-    _draw_text(draw, (_MARGIN, 22), "HARIBOL BOOK DISTRIBUTION", _font(23, True), _GOLD_LIGHT)
-    _draw_text(draw, (_MARGIN, 54), "Daily Seva Report", _font(43, True), _WHITE)
-    _draw_text(draw, (_MARGIN, 116), banner_date, _font(23), _GOLD_LIGHT)
-    _draw_text(draw, (_WIDTH - _MARGIN, 122), "YOUR IMPACT AT A GLANCE", _font(19, True), _GOLD_LIGHT, "ra")
+    rounded((35, 282, 750, 406), maroon, radius=18)
+    text(392, 301, "“Books are the basis, purity is the force, preaching is the essence,", 19, "#FFFFFF", False, "ma", 670)
+    text(392, 333, "utility is the principle.”", 19, "#FFFFFF", False, "ma", 670)
+    text(700, 369, "— Srila Prabhupada", 18, "#FFE7AD", True, "ra", 640)
 
-    _draw_text(draw, (_MARGIN, 192), period, _fit_font(draw, period, _WIDTH - 2 * _MARGIN, 22), _MUTED)
-    cards = (
-        ("BOOKS TODAY", f"{report['daily_total_copies']:,}", _GREEN),
-        ("POINTS TODAY", f"{report['daily_total_points']:,.2f}", _GOLD),
-        ("OVERALL BOOKS", f"{report['overall_total_copies']:,}", "#2A8F8A"),
-        ("OVERALL POINTS", f"{report['overall_total_points']:,.2f}", "#8070B5"),
-    )
-    card_top, card_bottom, gap = 238, 370, 16
-    card_width = (_WIDTH - 2 * _MARGIN - 3 * gap) // 4
-    for index, (label, value, color) in enumerate(cards):
-        left = _MARGIN + index * (card_width + gap)
-        right = left + card_width
-        draw.rounded_rectangle((left, card_top, right, card_bottom), radius=16, fill=_WHITE, outline=_LINE, width=2)
-        draw.rounded_rectangle((left + 16, card_top + 18, left + 22, card_bottom - 18), radius=3, fill=color)
-        _draw_text(draw, (left + 34, card_top + 20), label, _font(17, True), _MUTED)
-        _draw_text(draw, (left + 34, card_top + 54), value, _fit_font(draw, value, card_width - 50, 36, True), _FOREST)
+    section(430, "TODAY’S DISTRIBUTION")
+    rounded((35, 466, 386, 640), "#17639E", radius=16)
+    rounded((397, 466, 750, 640), "#08765A", radius=16)
+    text(54, 486, "BOOKS TODAY", 19, "#FFFFFF", True)
+    text(54, 514, f"{report['daily_total_copies']:,}", 50, "#FFFFFF", True, max_width=310)
+    names = [str(row["category"]) for row in rows if row["copies"]]
+    lines = []
+    for name in names:
+        candidate = f"{lines[-1]} · {name}" if lines else name
+        if lines and draw.textbbox((0, 0), candidate, font=_font(s(15)))[2] > s(310):
+            lines.append(name)
+        elif lines:
+            lines[-1] = candidate
+        else:
+            lines.append(name)
+    if len(lines) > 3:
+        lines = lines[:2] + ["and other categories"]
+    for index, line in enumerate(lines or ["No books distributed"]):
+        text(54, 573 + index * 19, line, 15, "#FFFFFF", max_width=310)
+    text(416, 486, "POINTS TODAY", 19, "#FFFFFF", True)
+    text(416, 514, _format_number(report["daily_total_points"]), 50, "#FFFFFF", True, max_width=310)
 
-    draw.rounded_rectangle((_MARGIN, table_top, _WIDTH - _MARGIN, table_bottom), radius=16, fill=_WHITE, outline=_LINE, width=2)
-    _draw_text(draw, (_MARGIN + 22, table_top + 18), "Category-wise distribution", _font(26, True), _FOREST)
-    _draw_text(draw, (_MARGIN + 22, table_top + 55), "Daily totals are zero outside the configured target period.", _font(18), _MUTED)
-    header_y = table_top + 90
-    columns = (350, 480, 610, 740, 870)
-    for x, label in zip(columns, ("TODAY", "POINTS", "OVERALL", "POINTS", "SHARE")):
-        _draw_text(draw, (x, header_y), label, _font(16, True), _MUTED, "ma")
-    draw.line((_MARGIN + 20, table_top + 120, _WIDTH - _MARGIN - 20, table_top + 120), fill=_LINE, width=2)
+    section(660, "BOOK-WISE SUMMARY")
+    draw.rectangle(box(35, table_top, 279, table_top + 64), fill=maroon)
+    draw.rectangle(box(279, table_top, 516, table_top + 64), fill=orange)
+    draw.rectangle(box(516, table_top, 750, table_top + 64), fill=purple)
+    text(50, table_top + 21, "Category", 19, "#FFFFFF", True)
+    for x, first, second in (
+        (338, "Today", "Books"), (457, "Today", "Points"),
+        (575, "Overall", "Books"), (693, "Overall", "Points"),
+    ):
+        text(x, table_top + 8, first, 18, "#FFFFFF", True, "ma")
+        text(x, table_top + 30, second, 18, "#FFFFFF", True, "ma")
     overall = {row["category"]: row for row in report["overall"]}
-    overall_total = max(int(report["overall_total_copies"]), 0)
+    columns = (338, 457, 575, 693)
     for index, row in enumerate(rows):
-        top = table_top + 122 + index * _ROW_HEIGHT
+        top = table_top + 64 + index * row_height
+        draw.rectangle(box(35, top, 750, top + row_height), fill="#FFDF96" if index % 2 == 0 else "#FFECB9")
         category = str(row["category"])
         total = overall.get(category, {"copies": 0, "points": 0})
         color = CATEGORY_COLORS.get(category, CATEGORY_COLORS["Other"])
-        share = total["copies"] / overall_total * 100 if overall_total else 0
-        draw.ellipse((_MARGIN + 22, top + 23, _MARGIN + 34, top + 35), fill=color)
-        _draw_text(draw, (_MARGIN + 44, top + 15), category, _fit_font(draw, category, 230, 21), _INK)
-        for x, value in zip(columns[:4], (f"{int(row['copies']):,}", _format_number(row["points"]), f"{int(total['copies']):,}", _format_number(total["points"]))):
-            _draw_text(draw, (x, top + 16), value, _fit_font(draw, value, 110, 21), _INK, "ma")
-        draw.rounded_rectangle((820, top + 23, 905, top + 33), radius=5, fill=_TRACK)
-        if share > 0:
-            draw.rounded_rectangle((820, top + 23, 820 + max(1, round(85 * min(share, 100) / 100)), top + 33), radius=5, fill=color)
-        _draw_text(draw, (970, top + 15), f"{share:.0f}%", _font(20, True), _INK, "ra")
-        draw.line((_MARGIN + 20, top + _ROW_HEIGHT, _WIDTH - _MARGIN - 20, top + _ROW_HEIGHT), fill=_LINE)
+        draw.ellipse(box(50, top + 20, 61, top + 31), fill=color)
+        text(69, top + 12, category, 19, ink, True, max_width=200)
+        for x, value in zip(columns, (row["copies"], row["points"], total["copies"], total["points"])):
+            text(x, top + 12, _format_number(value) if value else "–", 20, ink, True, "ma", 100)
+    total_top = table_top + 64 + len(rows) * row_height
+    draw.rectangle(box(35, total_top, 750, total_top + row_height), fill=maroon)
+    text(50, total_top + 12, "Total", 20, "#FFFFFF", True)
+    for x, value in zip(columns, (report["daily_total_copies"], report["daily_total_points"], report["overall_total_copies"], report["overall_total_points"])):
+        text(x, total_top + 12, _format_number(value), 20, "#FFFFFF", True, "ma", 100)
 
-    total_top = table_top + 122 + len(rows) * _ROW_HEIGHT
-    _draw_text(draw, (_MARGIN + 44, total_top + 15), "Total", _font(21, True), _FOREST)
-    totals = (f"{report['daily_total_copies']:,}", _format_number(report["daily_total_points"]), f"{report['overall_total_copies']:,}", _format_number(report["overall_total_points"]))
-    for x, value in zip(columns[:4], totals):
-        _draw_text(draw, (x, total_top + 15), value, _fit_font(draw, value, 110, 21, True), _FOREST, "ma")
-
-    draw.rounded_rectangle((_MARGIN, progress_top, _WIDTH - _MARGIN, progress_top + 258), radius=16, fill=_WHITE, outline=_LINE, width=2)
-    _draw_text(draw, (_MARGIN + 22, progress_top + 18), "Marathon progress", _font(27, True), _FOREST)
+    section(progress_top, "MARATHON PROGRESS")
+    rounded((35, progress_top + 39, 750, progress_top + 200), "#FFFFFF", radius=16, outline="#F5E9D1")
+    achieved = _format_number(report["total_book_points"])
+    target = _format_number(report["target_points"])
+    text(55, progress_top + 55, f"{achieved} / {target}", 30, maroon, True, max_width=430)
     percent = report["target_progress_pct"]
-    ring = (_MARGIN + 38, progress_top + 72, _MARGIN + 190, progress_top + 224)
-    draw.ellipse(ring, fill=_TRACK)
+    text(725, progress_top + 57, f"{percent:.2f}%" if percent is not None else "N/A", 29, orange, True, "ra", 205)
+    text(55, progress_top + 97, "Total Book Points / Target Points", 17, ink, max_width=620)
+    rounded((55, progress_top + 128, 730, progress_top + 143), "#FFE6A3", radius=7)
     if percent is not None and percent > 0:
-        draw.pieslice(ring, -90, -90 + 360 * min(percent, 100) / 100, fill=_GREEN)
-    draw.ellipse((ring[0] + 19, ring[1] + 19, ring[2] - 19, ring[3] - 19), fill=_WHITE)
-    percentage_text = f"{percent:.1f}%" if percent is not None else "N/A"
-    _draw_text(draw, ((ring[0] + ring[2]) / 2, progress_top + 117), percentage_text, _fit_font(draw, percentage_text, 108, 27, True), _FOREST, "ma")
-    _draw_text(draw, ((ring[0] + ring[2]) / 2, progress_top + 155), "ACHIEVED", _font(14, True), _MUTED, "ma")
-    _draw_text(draw, (280, progress_top + 82), "POINTS ACHIEVED", _font(17, True), _MUTED)
-    _draw_text(draw, (650, progress_top + 82), "TOTAL TARGET", _font(17, True), _MUTED)
-    achieved = f"{report['total_book_points']:,.2f}"
-    target = f"{report['target_points']:,.2f}"
-    _draw_text(draw, (280, progress_top + 112), achieved, _fit_font(draw, achieved, 300, 32, True), _FOREST)
-    _draw_text(draw, (650, progress_top + 112), target, _fit_font(draw, target, 300, 32, True), _FOREST)
-    progress_note = "Set an overall points target in Settings to show marathon progress." if percent is None else "Achievement is capped at 100%."
-    _draw_text(draw, (280, progress_top + 184), progress_note, _fit_font(draw, progress_note, 700, 19), _MUTED)
+        right = 55 + 675 * min(percent, 100) / 100
+        rounded((55, progress_top + 128, max(62, right), progress_top + 143), "#FB9B02", radius=7)
+    target_text = f"Target: {target} points" if percent is not None else "Set a target in Settings"
+    text(725, progress_top + 156, target_text, 16, maroon, True, "ra", 660)
+    period = f"Report period: {report['period_start_date'] or 'all time'} through {report['period_end_date'] or report['date']}"
+    text(35, progress_top + 211, period, 13, "#745A55", max_width=715)
 
-    _draw_text(draw, (_MARGIN, currency_top), "CONTRIBUTIONS", _font(18, True), _MUTED)
-    for index, (label, amount, color) in enumerate((
-        ("Shastra Daan collected", report["shastra_daan_collected"], "#F8E1C4"),
-        ("Total Lakshmi collected", report["total_lakshmi_collected"], "#E3DFF0"),
-    )):
-        left = _MARGIN + index * 508
-        draw.rounded_rectangle((left, currency_top + 34, left + 492, currency_top + 145), radius=16, fill=_WHITE, outline=_LINE, width=2)
-        _draw_text(draw, (left + 18, currency_top + 46), label, _font(20, True), _INK)
-        _draw_currency_cell(image, draw, (left + 18, currency_top + 76, left + 474, currency_top + 132), amount, color, _font(27, True), rupee_symbol)
+    section(donation_top, "SHASTRA DAAN")
+    rounded((35, donation_top + 38, 386, donation_top + 150), "#FFFFFF", radius=14, outline="#E9B945", width=2)
+    rounded((397, donation_top + 38, 750, donation_top + 150), "#FFFFFF", radius=14, outline="#BB6B88", width=2)
+    text(52, donation_top + 50, "Shastra Daan Collected", 19, maroon, True, max_width=315)
+    text(414, donation_top + 50, "Shastra Daan Books Distributed", 18, maroon, True, max_width=315)
+    text(414, donation_top + 91, "N/A", 29, maroon, True)
+    text(414, donation_top + 126, "Not tracked by this app", 12, "#745A55", max_width=300)
+    with Image.open(_RUPEE_SYMBOL) as source:
+        rupee_symbol = source.convert("RGBA")
+    _draw_currency_cell(image, draw, box(52, donation_top + 82, 365, donation_top + 139), report["shastra_daan_collected"], "#FFFFFF", _font(s(28), True), rupee_symbol)
+    text(52, donation_top + 169, "Total Lakshmi Collected", 18, maroon, True)
+    _draw_currency_cell(image, draw, box(370, donation_top + 162, 725, donation_top + 217), report["total_lakshmi_collected"], "#FFF6E7", _font(s(24), True), rupee_symbol)
 
-    footer_top = height - _FOOTER_HEIGHT
-    draw.rectangle((0, footer_top, _WIDTH, height), fill=_FOREST)
-    draw.rectangle((0, footer_top, _WIDTH, footer_top + 4), fill=_GOLD)
-    _draw_text(draw, (_WIDTH / 2, footer_top + 12), "Hare Krishna! Thank you for your seva", _font(25, True), _WHITE, "ma")
-    _draw_text(draw, (_WIDTH / 2, footer_top + 49), "A thoughtful way to track every book shared.", _font(19), _GOLD_LIGHT, "ma")
+    draw.rectangle(box(0, footer_top, 785, height), fill=maroon)
+    text(392, footer_top + 14, "Hare Krishna! Thank you for your seva", 23, "#FFFFFF", True, "ma", 730)
+    text(392, footer_top + 49, "ISKCON Whitefield · Bhakti Centre, Sarjapur", 17, "#FFE7AD", False, "ma", 730)
 
     output = BytesIO()
     image.save(output, format="JPEG", quality=94, optimize=True)

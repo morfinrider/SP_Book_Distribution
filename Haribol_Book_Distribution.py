@@ -1136,53 +1136,32 @@ def _render_app():
                 f"{html_escape(str(report_period_end))}</span></div>",
                 unsafe_allow_html=True,
             )
-            st.markdown(
-                kpi_grid_html(
-                    [
-                        kpi_card_html("Books today", f"{report['daily_total_copies']:,}",
-                                      "book", "green", hint=selected_date.isoformat(), stat=True),
-                        kpi_card_html("Points today", f"{report['daily_total_points']:,.2f}",
-                                      "star", "gold", hint="Selected date", stat=True),
-                        kpi_card_html("Overall books", f"{report['overall_total_copies']:,}",
-                                      "bars", "teal", hint=f"Through {report_period_end}", stat=True),
-                        kpi_card_html("Overall points", f"{report['overall_total_points']:,.2f}",
-                                      "award", "violet", hint=f"Through {report_period_end}", stat=True),
-                    ],
-                    columns=4,
-                ),
-                unsafe_allow_html=True,
+            report_jpeg = _report_analytics_image(report)
+            st.image(
+                report_jpeg,
+                caption="Daily seva report; the same data is available as text below.",
+                use_container_width=True,
             )
-            st.markdown("##### Category-wise distribution")
-            st.markdown(report_table_html(report), unsafe_allow_html=True)
-            progress_column, daan_column, lakshmi_column = st.columns(
-                [2, 1, 1], gap="medium", vertical_alignment="center"
-            )
-            with progress_column:
-                st.markdown("##### Marathon progress")
+            with st.expander("View report data as text"):
+                st.markdown(
+                    f"**Books today:** {report['daily_total_copies']:,}  \n"
+                    f"**Points today:** {report['daily_total_points']:,.2f}  \n"
+                    f"**Overall books:** {report['overall_total_copies']:,}  \n"
+                    f"**Overall points:** {report['overall_total_points']:,.2f}"
+                )
+                st.markdown(report_table_html(report), unsafe_allow_html=True)
                 if report["target_progress_pct"] is None:
                     st.info("Set an overall points target in Settings to show marathon progress.")
                 else:
                     st.markdown(
-                        target_card_html(
-                            report["target_progress_pct"],
-                            f"{report['total_book_points']:,.2f}",
-                            f"{report['target_points']:,.2f}",
-                        ),
-                        unsafe_allow_html=True,
+                        f"**Marathon progress:** {report['target_progress_pct']:.2f}% "
+                        f"({report['total_book_points']:,.2f} / {report['target_points']:,.2f} points)"
                     )
-            daan_column.markdown(
-                kpi_card_html("Shastra Daan collected",
-                              f"₹{report['shastra_daan_collected']:,.2f}",
-                              "heart", "violet", stat=True),
-                unsafe_allow_html=True,
-            )
-            lakshmi_column.markdown(
-                kpi_card_html("Total Lakshmi collected",
-                              f"₹{report['total_lakshmi_collected']:,.2f}",
-                              "rupee", "copper", stat=True),
-                unsafe_allow_html=True,
-            )
-            report_jpeg = _report_analytics_image(report)
+                st.markdown(
+                    f"**Shastra Daan collected:** ₹{report['shastra_daan_collected']:,.2f}  \n"
+                    "**Shastra Daan books distributed:** Not tracked by this app  \n"
+                    f"**Total Lakshmi collected:** ₹{report['total_lakshmi_collected']:,.2f}"
+                )
             download_column, _ = st.columns([1, 2])
             download_column.download_button(
                 "Download report as JPEG",
