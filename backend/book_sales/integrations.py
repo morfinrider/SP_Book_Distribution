@@ -67,6 +67,7 @@ _HEADER_ALIASES = {
     "allottedboksamt": "allottedbooksamt",
 }
 _LISTS_REQUIRED_HEADERS = {"bookcategory", "book", "language", "price", "points"}
+_LISTS_STOCK_INSTRUCTION = 'Any changes to this sheet, update "Stock" sheet also.'
 
 
 def _normalize_header(value):
@@ -208,11 +209,32 @@ def _fetch_distribution_catalogue(
         spreadsheet_config,
     )
     records = _sheet_records(values, _LISTS_REQUIRED_HEADERS, "Lists")
-    records = [
-        record for record in records
-        if any(str(value).strip() for value in record.values())
-    ]
-    return parse_distribution_catalogue_csv(_catalogue_records_csv(records)), values
+    catalogue_records = []
+    skipped_rows = []
+    for row_number, record in enumerate(records, start=2):
+        populated = {
+            key: str(value).strip()
+            for key, value in record.items()
+            if value is not None and str(value).strip()
+        }
+        if populated == {"bookcategory": _LISTS_STOCK_INSTRUCTION}:
+            skipped_rows.append(row_number)
+        elif populated:
+            catalogue_records.append(record)
+    warning = ""
+    if skipped_rows:
+        row_numbers = ", ".join(str(number) for number in skipped_rows[:12])
+        row_label = "row" if len(skipped_rows) == 1 else "rows"
+        warning = (
+            f"Skipped the Lists stock-update instruction in {row_label} {row_numbers}"
+            + (" and others" if len(skipped_rows) > 12 else "")
+            + "; it remains in the sheet snapshot."
+        )
+    return (
+        parse_distribution_catalogue_csv(_catalogue_records_csv(catalogue_records)),
+        values,
+        warning,
+    )
 
 
 def _save_lists_snapshot(connection, values):
@@ -320,7 +342,7 @@ def sync_distribution_catalogue(
     service_account_info=None,
     spreadsheet_config=None,
 ):
-    rows, values = _fetch_distribution_catalogue(
+    rows, values, note_warning = _fetch_distribution_catalogue(
         api_key,
         service_account_info,
         spreadsheet_config,
@@ -328,6 +350,8 @@ def sync_distribution_catalogue(
     with connect() as con:
         result = merge_distribution_catalogue(rows, connection=con)
         _save_lists_snapshot(con, values)
+    if note_warning:
+        result["catalogue_note_warning"] = note_warning
     try:
         _write_catalogue_file()
     except OSError as exc:
@@ -1063,7 +1087,7 @@ def sync_distribution_responses(
     submissions = fetch_submission_sheet(
         api_key, service_account_info, spreadsheet_config
     )
-    catalogue_rows, lists_values = _fetch_distribution_catalogue(
+    catalogue_rows, lists_values, note_warning = _fetch_distribution_catalogue(
         api_key, service_account_info, spreadsheet_config
     )
 
@@ -1094,6 +1118,8 @@ def sync_distribution_responses(
             f"could not be refreshed: {exc}"
         )
     result["catalogue_added"] = catalogue_result["added"]
+    if note_warning:
+        result["catalogue_note_warning"] = note_warning
     result["catalogue_updated"] = catalogue_result["updated"]
     result["variants_added"] = catalogue_result["variants_added"]
     result["variants_updated"] = catalogue_result["variants_updated"]

@@ -416,6 +416,24 @@ class IntegrationTests(unittest.TestCase):
                             "test-key", spreadsheet_config={"lists_tab": "Lists"}
                         )
 
+    def test_lists_sync_rejects_incomplete_book_rows_even_with_instruction(self):
+        headers = ["Book Category", "Book", "Language", "Price", "Points"]
+        instruction = 'Any changes to this sheet, update "Stock" sheet also.'
+        for incomplete in (
+            ["Big Book", "", "", "", ""],
+            [instruction, "Incomplete title", "", "", ""],
+        ):
+            with self.subTest(incomplete=incomplete):
+                values = [
+                    headers, ["Big Book", "Title", "English", 50, 1],
+                    [instruction], incomplete,
+                ]
+                with patch.object(integrations, "_fetch_sheet_values", return_value=values):
+                    with self.assertRaisesRegex(ValueError, "category, book, and language are required"):
+                        integrations._fetch_distribution_catalogue(
+                            "test-key", spreadsheet_config={"lists_tab": "Lists"}
+                        )
+
     def test_full_sync_saves_lists_snapshot(self):
         connection = sqlite3.connect(":memory:")
         connection.row_factory = sqlite3.Row
@@ -430,7 +448,7 @@ class IntegrationTests(unittest.TestCase):
                 patch.object(integrations, "fetch_submission_sheet", return_value=[]),
                 patch.object(
                     integrations, "_fetch_distribution_catalogue",
-                    return_value=([("Title", "Big Book", "English", 50.0, 1.0)], values),
+                    return_value=([("Title", "Big Book", "English", 50.0, 1.0)], values, ""),
                 ),
             ):
                 integrations.sync_distribution_responses("test-key", spreadsheet_config={"lists_tab": "Lists"})
@@ -448,6 +466,7 @@ class IntegrationTests(unittest.TestCase):
             ["Available Stock", "Language", "Book", "Sub Category", "Book Category",
              "Price", "Available Stock Amt", "Points"],
             [6, "English", "Title A", "", "Big Book", 50, 300, 2],
+            ["", "", "", "", 'Any changes to this sheet, update "Stock" sheet also.'],
         ]
         responses = [
             ["extra_field", "submission_id", "submitted_at", "name", "location", "date",
@@ -516,6 +535,7 @@ class IntegrationTests(unittest.TestCase):
                 second = integrations.sync_distribution_responses("test-key", spreadsheet_config=config)
                 self.assertEqual((first["added"], second["duplicates"]), (1, 1))
                 self.assertEqual((first["submissions_added"], second["submissions_unchanged"]), (1, 1))
+                self.assertIn("row 3", first["catalogue_note_warning"])
                 sales = analytics.list_sales()
                 self.assertEqual(len(sales), 1)
                 self.assertEqual((sales.iloc[0]["amount_collected"], sales.iloc[0]["total_points"]), (90, 4))
@@ -526,6 +546,7 @@ class IntegrationTests(unittest.TestCase):
                 self.assertEqual((report["daily_total_copies"], report["total_lakshmi_collected"]), (2, 80))
                 self.assertEqual(report["shastra_daan_collected"], 10)
                 self.assertEqual(integrations.get_lists_snapshot().iloc[0]["Available Stock"], "6")
+                self.assertIn("Any changes", integrations.get_lists_snapshot().iloc[1]["Book Category"])
         finally:
             connection.close()
 
@@ -1035,7 +1056,7 @@ class IntegrationTests(unittest.TestCase):
                 patch.object(
                     integrations,
                     "_fetch_distribution_catalogue",
-                    return_value=([], [["Book"]]),
+                    return_value=([], [["Book"]], ""),
                 ),
             ):
                 integrations.import_distribution_responses([response])
@@ -1266,6 +1287,7 @@ class IntegrationTests(unittest.TestCase):
                     return_value=(
                         [("Title", "Big Book", "English", 50.0, 1.0)],
                         [["Book"], ["Title"]],
+                        "",
                     ),
                 ),
             ):

@@ -440,6 +440,13 @@ def _render_app():
         finally:
             runtime["lock"].release()
 
+    def _google_sync_warnings(result):
+        return " ".join(
+            result[key]
+            for key in ("catalogue_note_warning", "catalogue_file_warning")
+            if result.get(key)
+        )
+
     def _record_full_sync_success(result, config_fingerprint=None):
         runtime = _google_sync_runtime()
         runtime["last_attempt_monotonic"] = time.monotonic()
@@ -453,7 +460,7 @@ def _render_app():
         )
         runtime["last_error"] = None
         runtime["waiting_for_credentials"] = False
-        runtime["last_warning"] = result.get("catalogue_file_warning")
+        runtime["last_warning"] = _google_sync_warnings(result)
 
     def _render_google_sheets_auto_sync():
         sync_settings = get_settings()
@@ -551,7 +558,7 @@ def _render_app():
                 )
             elif runtime["last_warning"]:
                 st.warning(
-                    f"Google Sheets data synced; catalogue file warning: "
+                    f"Google Sheets data synced; "
                     f"{runtime['last_warning']}"
                 )
             elif runtime["last_success_at"]:
@@ -1382,11 +1389,11 @@ def _render_app():
                                 f"{result['submissions_updated']} updated, "
                                 f"{result['submissions_deleted']} missing row(s) removed."
                                 + (
-                                    f" {result['catalogue_file_warning']}"
-                                    if result.get("catalogue_file_warning")
+                                    f" {_google_sync_warnings(result)}"
+                                    if _google_sync_warnings(result)
                                     else ""
                                 ),
-                                is_warning=bool(result.get("catalogue_file_warning")),
+                                is_warning=bool(_google_sync_warnings(result)),
                             )
                         except (ValueError, OSError, sqlite3.Error) as exc:
                             _secure_action_feedback(
@@ -1503,11 +1510,11 @@ def _render_app():
                             f"{result['variants_added']} new language variant(s), "
                             f"{result['variants_updated']} updated."
                             + (
-                                f" {result['catalogue_file_warning']}"
-                                if result.get("catalogue_file_warning")
+                                f" {_google_sync_warnings(result)}"
+                                if _google_sync_warnings(result)
                                 else ""
                             ),
-                            is_warning=bool(result.get("catalogue_file_warning")),
+                            is_warning=bool(_google_sync_warnings(result)),
                         )
                     except (ValueError, OSError, sqlite3.Error) as exc:
                         _secure_action_feedback(
