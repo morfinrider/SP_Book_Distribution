@@ -6,6 +6,7 @@
 - Fix Google Sheets sync and connection checks when added or reordered columns shift required headers.
 - Keep long leaderboard names inside their cards on mobile screens.
 - Allow the existing Lists stock-update instruction without importing it as a book; retain it in the snapshot and report a warning.
+- Correct daily and overall reporting for Srimad Bhagavatam and Caitanya Caritamrita book sets and rename the Bhagavatam category.
 
 ## [1.13.0] - 2026-12-11
 

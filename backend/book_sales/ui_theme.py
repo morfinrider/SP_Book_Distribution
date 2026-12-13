@@ -44,7 +44,7 @@ CATEGORY_COLORS = {
     "Medium Books": "#2A8F8A",
     "Big Books": "#4F7FC0",
     "Maha Big Books": "#B8892F",
-    "Bhagavatam": "#8070B5",
+    "Srimad Bhagavatam": "#8070B5",
     "Caitanya Caritamrita": "#C0773E",
     "Other": "#7B8580",
 }
