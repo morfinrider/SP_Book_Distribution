@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Center and reduce the desktop daily report preview without changing mobile or the downloaded JPEG.
 - Fix missing-glyph boxes in daily reports when the host uses Pillow's fallback font.
 - Regenerate the daily report image on each app rerun so downloads cannot retain an outdated layout.
 - Display and download the same daily seva report in an orange, burgundy, and gold book-marathon layout; retain report data and category shares in a text view.

@@ -374,6 +374,11 @@ STATIC_CSS = """
 }
 
 /* ---------- Daily report ---------- */
+@media (min-width: 769px){
+  .st-key-card_report [data-testid="stImage"]{
+    width:100%;max-width:320px;margin-left:auto;margin-right:auto;
+  }
+}
 .hbd-rt-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;}
 .hbd-rt{width:100%;border-collapse:collapse;font-size:.88rem;min-width:560px;}
 .hbd-rt th{background:var(--forest);color:#fff;font-weight:650;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;padding:.7rem .8rem;text-align:left;white-space:nowrap;}
