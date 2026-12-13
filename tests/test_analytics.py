@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pandas as pd
 import pyarrow.ipc
 import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
 from streamlit.testing.v1 import AppTest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
@@ -421,6 +422,7 @@ class DashboardChartTests(unittest.TestCase):
              "points": 2, "revenue": 150, "shastra_daan": 10}
         ])
         image = (Path(__file__).resolve().parents[1] / "assets" / "Srila_Prabhupada.jpeg").read_bytes()
+        updated_image = image + b"\x00"
         with (
             patch("book_sales.db.initialize_database"),
             patch("book_sales.services.get_settings", return_value={"google_sheets_auto_sync": "0"}),
@@ -435,8 +437,17 @@ class DashboardChartTests(unittest.TestCase):
                 "book_sales.services.distribution_report",
                 return_value=_empty_report(),
             ),
-            patch("book_sales.report_image.render_distribution_report_jpeg", return_value=image),
+            patch(
+                "book_sales.report_image.render_distribution_report_jpeg",
+                side_effect=[image, updated_image, updated_image],
+            ),
             patch("streamlit.image", wraps=st.image) as show_image,
+            patch.object(
+                DeltaGenerator,
+                "download_button",
+                autospec=True,
+                side_effect=DeltaGenerator.download_button,
+            ) as download,
         ):
             app = AppTest.from_file(
                 str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
@@ -465,6 +476,8 @@ class DashboardChartTests(unittest.TestCase):
             )
             app.button(key="overview_refresh").click().run()
             self.assertFalse(app.exception)
+            self.assertTrue(show_image.call_args.args[0] == updated_image)
+            self.assertTrue(download.call_args.kwargs["data"] == updated_image)
             daily_summary.return_value = multiple_days
             multiple_days_app = AppTest.from_file(
                 str(Path(__file__).resolve().parents[1] / "streamlit_app.py")

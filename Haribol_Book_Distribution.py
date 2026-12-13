@@ -1120,10 +1120,6 @@ def _render_app():
                         hide_index=True,
                     )
 
-        @st.cache_data(show_spinner=False)
-        def _report_analytics_image(report_data):
-            return render_distribution_report_jpeg(report_data)
-
         with st.container(key="card_report"):
             report = distribution_report(selected_date.isoformat())
             report_period_end = report["period_end_date"] or selected_date.isoformat()
@@ -1136,7 +1132,7 @@ def _render_app():
                 f"{html_escape(str(report_period_end))}</span></div>",
                 unsafe_allow_html=True,
             )
-            report_jpeg = _report_analytics_image(report)
+            report_jpeg = render_distribution_report_jpeg(report)
             st.image(
                 report_jpeg,
                 caption="Daily seva report; the same data is available as text below.",
